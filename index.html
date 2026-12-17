@@ -279,26 +279,9 @@ h1{font-size:clamp(46px,11vw,70px)}
 <footer>
 <div class="wrap footer-row">
 <span class="logo brand">Elshen`s Box</span>
-<button class="admin-link" id="adminOpen" type="button">⚙　/admin</button>
+<a class="admin-link" href="/admin/">Вход</a>
 </div>
 </footer>
-
-<div class="overlay" id="admin" hidden>
-<div class="panel" role="dialog" aria-modal="true" aria-labelledby="adminTitle">
-<button class="close" type="button" aria-label="Закрыть">×</button>
-<h2 id="adminTitle">Редактирование</h2>
-<form id="editForm">
-<label for="brandInput">Название бренда</label>
-<input id="brandInput" required maxlength="60">
-<label for="qualityInput">Текст о качестве</label>
-<textarea id="qualityInput" rows="6" required></textarea>
-<h3>Цены в манатах</h3>
-<div id="editorPrices"></div>
-<button class="cta" type="submit">Сохранить изменения</button>
-<p class="status" id="saveStatus" role="status"></p>
-</form>
-</div>
-</div>
 
 <div class="overlay" id="calculator" hidden>
 <div class="panel" role="dialog" aria-modal="true" aria-labelledby="calcTitle">
@@ -316,37 +299,19 @@ h1{font-size:clamp(46px,11vw,70px)}
 (function(){
 "use strict";
 const get = id => document.getElementById(id);
-const types = ["Дизайнерская","Стандартная","Оптовая"];
+let types;
 const materials = Array.from(get("material").options).map(o=>o.text);
-const key = "elshens_box_v2";
-let data = {
- brand:"Elshen`s Box",
- quality:get("qualityText").textContent,
- prices:[[3.50,1.20,0.85],[4.20,1.50,1.00],[5.00,2.00,1.40]]
-};
-let storageAvailable = true;
-try{
- const raw = window.localStorage.getItem(key);
- if(raw){
-  const saved = JSON.parse(raw);
-  if(saved && typeof saved.brand==="string" && saved.brand.trim() &&
-     typeof saved.quality==="string" && saved.quality.trim() &&
-     Array.isArray(saved.prices) && saved.prices.length===3 &&
-     saved.prices.every(row=>Array.isArray(row) && row.length===3 &&
-     row.every(n=>Number.isFinite(n) && n>=0))){
-    data=saved;
-  }
- }
-}catch(error){storageAvailable=false;}
-
+let data={"brand":"Elshen`s Box","intro":"Создаём коробки, которые хочется открыть. От лаконичного крафта до подарочной упаковки с золотым тиснением.","quality":"Хорошую коробку узнают с первого прикосновения. Мы подбираем плотность картона под вес и форму изделия, продумываем линии сгиба и следим за точностью печати.\n\nАккуратные стыки, ровные края и надёжная сборка помогают упаковке сохранять форму, а вашему бренду — производить впечатление ещё до открытия коробки.","items":[{"name":"Дизайнерская","desc":"Индивидуальная форма, фирменный дизайн и декоративная отделка.","prices":[3.5,4.2,5],"min":1,"photo":""},{"name":"Стандартная","desc":"Практичная упаковка для товаров, подарков и повседневной доставки.","prices":[1.2,1.5,2],"min":1,"photo":""},{"name":"Оптовая","desc":"Выгодное решение для магазинов и производства при заказе от 500 штук.","prices":[0.85,1,1.4],"min":500,"photo":""}]},rev=0;
 const money = n => n.toFixed(2).replace(".",",");
 function render(){
  document.querySelectorAll(".brand").forEach(el=>el.textContent=data.brand);
  document.title=data.brand;
+ document.querySelector('.intro p').textContent=data.intro;
+ types=data.items.map(x=>x.name);
  get("qualityText").textContent=data.quality;
  const m=get("material").selectedIndex;
  document.querySelectorAll(".cost").forEach((el,i)=>{
-  el.textContent=money(data.prices[m][i]);
+  el.textContent=money(data.items[i].prices[m]);
  });
 }
 render();
@@ -421,7 +386,7 @@ function openPanel(id){
  get(id).querySelector(".close").focus();
 }
 function closePanels(){
- get("admin").hidden=true;
+
  get("calculator").hidden=true;
  document.body.style.overflow="";
 }
@@ -435,70 +400,11 @@ document.addEventListener("keydown",event=>{
  if(event.key==="Escape")closePanels();
 });
 
-function openAdmin(){
- get("brandInput").value=data.brand;
- get("qualityInput").value=data.quality;
- const box=get("editorPrices");
- box.textContent="";
- materials.forEach((material,m)=>{
-  const title=document.createElement("strong");
-  title.textContent=material;
-  title.style.display="block";
-  title.style.marginTop="20px";
-  box.appendChild(title);
-  const grid=document.createElement("div");
-  grid.className="price-inputs";
-  types.forEach((type,i)=>{
-   const label=document.createElement("label");
-   label.textContent=type;
-   const input=document.createElement("input");
-   input.type="number";
-   input.min="0";
-   input.max="1000000";
-   input.step="0.01";
-   input.required=true;
-   input.value=data.prices[m][i];
-   input.id="price_"+m+"_"+i;
-   label.appendChild(input);
-   grid.appendChild(label);
-  });
-  box.appendChild(grid);
- });
- get("saveStatus").textContent=storageAvailable
- ?"Изменения сохраняются в этом браузере."
- :"Браузер ограничил доступ к хранилищу. Изменения могут не сохраниться после перезагрузки.";
- openPanel("admin");
-}
-get("adminOpen").addEventListener("click",openAdmin);
-get("editForm").addEventListener("submit",event=>{
- event.preventDefault();
- const brand=get("brandInput").value.trim();
- const quality=get("qualityInput").value.trim();
- if(!brand || !quality){
-  get("saveStatus").textContent="Заполните название бренда и описание.";
-  return;
- }
- const prices=materials.map((_,m)=>types.map((_,i)=>
-  Number(get("price_"+m+"_"+i).value)
- ));
- if(!prices.every(row=>row.every(n=>Number.isFinite(n)&&n>=0)))return;
- data={brand,quality,prices};
- render();
- try{
-  window.localStorage.setItem(key,JSON.stringify(data));
-  storageAvailable=true;
-  get("saveStatus").textContent="✓ Изменения сохранены в этом браузере.";
- }catch(error){
-  storageAvailable=false;
-  get("saveStatus").textContent="Изменения применены. Хранилище заблокировано, после перезагрузки они могут исчезнуть.";
- }
-});
-
 let chosen=0;
 function calculate(){
  const input=get("quantity");
  const n=Number(input.value);
- const minimum=chosen===2?500:1;
+ const minimum=data.items[chosen].min;
  if(!Number.isInteger(n)||n<minimum||n>1000000){
   get("summary").textContent="Введите целое количество от "+minimum+" до 1 000 000.";
   get("copyOrder").disabled=true;
@@ -506,7 +412,7 @@ function calculate(){
  }
  get("copyOrder").disabled=false;
  const m=get("material").selectedIndex;
- const price=data.prices[m][chosen];
+ const price=data.items[chosen].prices[m];
  get("summary").textContent=[
   data.brand,
   types[chosen]+" коробка",
@@ -515,16 +421,27 @@ function calculate(){
   "Итого: "+money(Math.round(n*price*100)/100)+" ₼"
  ].join("\n");
 }
-document.querySelectorAll(".order").forEach((button,i)=>{
- button.addEventListener("click",()=>{
-  chosen=i;
-  get("quantity").min=i===2?"500":"1";
-  get("quantity").value=i===2?"500":"100";
-  get("copyStatus").textContent="";
-  calculate();
-  openPanel("calculator");
- });
-});
+const cards=document.querySelector('.cards'),template=cards.firstElementChild.cloneNode(true);
+function draw(){
+ cards.replaceChildren();
+ data.items.forEach((it,i)=>{
+ const card=template.cloneNode(true);card.style.minWidth='0';card.style.overflowWrap='anywhere';
+ card.querySelector('h3').textContent=it.name;card.querySelector('p').textContent=it.desc;
+ card.querySelector('.number').textContent=String(i+1).padStart(2,'0')+' /';
+ if(it.photo){const img=new Image();img.src=it.photo;img.alt=it.name;img.style.cssText='width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;margin-bottom:16px';card.prepend(img)}
+ card.querySelector('.order').onclick=()=>{chosen=i;get('quantity').min=it.min;get('quantity').value=Math.max(100,it.min);get('copyStatus').textContent='';calculate();openPanel('calculator')};cards.append(card);
+ });render();
+}
+draw();
+let busy=false;
+async function sync(){
+ if(busy||document.hidden)return;busy=true;
+ try{const r=await fetch('/api/site',{signal:AbortSignal.timeout(12000)});if(!r.ok)return;const state=await r.json();if(!state.data||state.rev<=rev)return;
+ const before=types[chosen];data=state.data;rev=state.rev;draw();
+ if(!get('calculator').hidden){if(types[chosen]!==before)closePanels();else{get('quantity').min=data.items[chosen].min;calculate();get('copyStatus').textContent='Каталог обновлён'}}
+ }catch{}finally{busy=false}
+}
+sync();setInterval(sync,8000);document.addEventListener('visibilitychange',sync);
 get("quantity").addEventListener("input",calculate);
 get("copyOrder").addEventListener("click",async()=>{
  try{
@@ -541,7 +458,7 @@ get("copyOrder").addEventListener("click",async()=>{
   get("copyStatus").textContent="Автокопирование недоступно. Скопируйте выделенный текст вручную.";
  }
 });
-if(location.hash==="#admin" || location.pathname.endsWith("/admin"))openAdmin();
+
 })();
 </script>
 </body>
